@@ -59,12 +59,24 @@ def player_games(pbp, stats, participation):
     team["team_snaps"] = team.team_snaps.astype(float).where(team.all_listed)
     team["team_dropbacks"] = plays[plays.qb_dropback == 1].groupby(["game_id", "posteam"]).size()
     team["team_dropbacks"] = team.team_dropbacks.fillna(0)
-    team = team.rename_axis(["game_id", "team"]).drop(columns="all_listed")
-
-    on = snaps[snaps.listed].assign(player_id=lambda d: d.offense_players.str.split(";")).explode("player_id")
-    x = _per_player(on, "player_id", "snaps").reset_index().join(team, on=["game_id", "team"])
+    team = team.rename_axis(["game_id", "team"])
 
     official = stats.set_index(["game_id", "team", "player_id"])[["targets", "carries", "receiving_air_yards"]]
+    on = snaps[snaps.listed].assign(player_id=lambda d: d.offense_players.str.split(";")).explode("player_id")
+    x = _per_player(on, "player_id", "snaps").reset_index()
+    # A missing list is not proof that someone sat out. Keep the game, with snaps unknown, for the
+    # team's known players when lists are incomplete, and for anyone with an official target or carry.
+    gaps = team[~team.all_listed].reset_index()[["game_id", "team"]]
+    used = official[(official.targets > 0) | (official.carries > 0)].reset_index()
+    ids = ["team", "player_id"]
+    known = pd.concat([x[ids], used[ids]]).drop_duplicates()
+    extra = pd.concat([gaps.merge(known, on="team"), used[["game_id", *ids]]])
+    x = pd.concat([x, extra]).drop_duplicates(["game_id", *ids]).reset_index(drop=True)
+    x = x.join(team, on=["game_id", "team"])
+    # A game absent from play-by-play keeps its week from the stats file, so it is not skipped.
+    x["week"] = x.week.fillna(x.game_id.map(stats.drop_duplicates("game_id").set_index("game_id").week))
+    x["snaps"] = x.snaps.astype(float).where(x.all_listed.eq(True))
+    x = x.drop(columns="all_listed")
     x = x.join(official, on=["game_id", "team", "player_id"])
     has_row = pd.MultiIndex.from_frame(x[["game_id", "team", "player_id"]]).isin(official.index)
 
@@ -211,7 +223,7 @@ def load_games(data, season):
         "pass_attempt", "sack", "rush_attempt", "qb_kneel", "qb_spike", "qb_dropback",
         "receiver_player_id", "rusher_player_id", "yardline_100"])
     stats = pd.read_csv(data / f"stats_player_week_{season}.csv", low_memory=False, usecols=[
-        "game_id", "team", "player_id", "season_type", "targets", "carries", "receiving_air_yards"])
+        "game_id", "week", "team", "player_id", "season_type", "targets", "carries", "receiving_air_yards"])
     part = pd.read_csv(data / f"pbp_participation_{season}.csv", low_memory=False,
                        usecols=["nflverse_game_id", "play_id", "offense_players"])
     return player_games(pbp[pbp.season_type == "REG"], stats[stats.season_type == "REG"],

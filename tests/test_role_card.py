@@ -24,8 +24,8 @@ def play(play_id, kind="run", who=None, **over):
     return {**row, **over}
 
 
-def stat(pid, targets=0, carries=0, air=0, game="G1"):
-    return dict(game_id=game, team="AAA", player_id=pid, targets=targets, carries=carries, receiving_air_yards=air)
+def stat(pid, targets=0, carries=0, air=0, game="G1", week=1):
+    return dict(game_id=game, week=week, team="AAA", player_id=pid, targets=targets, carries=carries, receiving_air_yards=air)
 
 
 def table(plays, stats, lists=None):
@@ -85,8 +85,16 @@ class MissingStaysUnknown(unittest.TestCase):
         self.assertTrue(pd.isna(x.targets["TE1"]))
 
     def test_game_missing_from_the_stats_file_is_unknown(self):
-        x = table([play(1, who="RB1")], [stat("RB1", carries=1, game="OTHER")])
+        x = table([play(1, who="RB1")], [stat("RB1", carries=1, game="OTHER", week=2)])
+        x = x[x.game_id == "G1"]
+        self.assertEqual(len(x), 4)
         self.assertTrue(x[["targets", "carries", "team_targets", "team_carries"]].isna().all().all())
+
+    def test_game_missing_from_play_by_play_keeps_its_week_as_unknown(self):
+        x = table([play(1, who="RB1")], [stat("RB1", carries=1), stat("RB1", carries=3, game="OTHER", week=2)])
+        gap = x[x.week == 2].loc["RB1"]
+        self.assertEqual(gap.carries, 3)
+        self.assertTrue(gap[["snaps", "team_snaps", "team_dropbacks", "rz_carries", "team_rz_carries"]].isna().all())
 
     def test_missing_official_value_makes_the_team_total_unknown(self):
         x = table([play(1, "pass", "WR1")], [stat("WR1", targets=1), stat("TE1", targets=None)])
@@ -95,6 +103,22 @@ class MissingStaysUnknown(unittest.TestCase):
     def test_incomplete_on_field_lists_make_snap_share_unknown(self):
         x = table([play(1, who="RB1"), play(2, who="RB1")], [stat("RB1", carries=2)], lists=["RB1;QB", None])
         self.assertTrue(pd.isna(x.team_snaps["RB1"]))
+        self.assertTrue(pd.isna(x.snaps["RB1"]))  # one listed play is not a game total
+        card = rc.build_card([{**x.loc["RB1"].to_dict()}], "Player A", "RB")
+        self.assertIn("unknown of unknown (unknown)", rc.markdown(card))
+
+    def test_player_missing_from_incomplete_lists_keeps_the_week_as_unknown(self):
+        plays = [play(1, who="RB1"), play(2, who="RB1", game_id="G2", week=2), play(3, who="RB1", game_id="G2", week=2)]
+        x = table(plays, [stat("RB1", carries=1), stat("RB1", carries=2, game="G2")], lists=["RB1;TE1", "RB1", None])
+        self.assertEqual(x.loc[["TE1"]].sort_values("week").week.tolist(), [1, 2])
+        self.assertTrue(pd.isna(x[x.week == 2].snaps["TE1"]))
+        self.assertEqual(x[x.week == 1].snaps["TE1"], 1)
+
+    def test_player_with_an_official_touch_but_no_listing_has_unknown_snaps(self):
+        x = table([play(1, who="RB1")], [stat("RB1", carries=1)], lists=["QB;WR1"])
+        self.assertEqual(x.carries["RB1"], 1)
+        self.assertTrue(pd.isna(x.snaps["RB1"]))
+        self.assertEqual(x.team_snaps["RB1"], 1)
 
     def test_unknown_values_reach_the_card_as_unknown(self):
         games = season([50] * 5)
