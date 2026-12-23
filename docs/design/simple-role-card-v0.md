@@ -1,6 +1,6 @@
 # Simple Role Card v0
 
-**Status:** Proposal for Joe's review. Documentation only; no code, contract or output changes.
+**Status:** Design direction set by Joe on December 23, 2026 (see [Decisions](#decisions)). Documentation only; no code, contract or output changes.
 **Prepared:** 2026-12-23, following the [December 11 simplification record](https://github.com/Prometheus-Frameworks/TIBER-Ops/blob/main/docs/architecture/model-simplification-public-sources-v0.md).
 
 **The proposal:** replace the 0–100 role score with a one-page card per player-week. It uses six public nflverse fields and answers four questions: how much did he play, how much of the passing game and running game went to him, what happened near the goal line, and is any of that different from his recent games? It covers WR, TE and RB. It gives no score, ranking, projection or start/sit verdict.
@@ -123,18 +123,28 @@ Much of this is a loss on paper: the scorer has slots for these inputs, but no p
 
 Development results: test 1 matched every target row and all but 4 of about 6,800 carry rows. Tests 2 to 4 would pass, though test 4 has only been checked in full for snaps, WR targets and RB carries. In that last group, WR targets lasted 49% against 27%.
 
-**Test 5 decides it.** Pick 40 player-weeks from 2024–2025: a mix of positions, half with a flagged change. Joe watches first and writes down playing time, passing role, running role and any change, without seeing the card. Then compare. Proposed pass: agreement on at least 32 of 40, and no repeated type of miss that the card fails to warn about. The tape notes are Joe's own, with no Fantasy Points charting.
+**Tests 1 to 4 decide whether to build it.** They need no tape, and their pass marks are frozen first.
 
-**Each field has to keep its place.** In a 2023 check, adding air yards and red-zone share did not improve estimates of next-game target share over recent target and snap share. They are here to describe the role, not predict it. If neither helps explain a player in test 5, cut it.
+**Test 5 is an ongoing check.** Joe will watch as many games as he can, but after seeing the cards. That makes it weaker evidence than a blind check: someone who has read the card tends to see what it says. Three steps help:
+
+- **Look for misses.** For each game, note what the card got wrong or left out, not whether it seems right.
+- **Plant a few errors.** Each batch includes some cards with one wrong role word. Joe knows they are there, but not which ones, until his notes are done. If he doesn't catch them, his agreement with the other cards tells us little. Planted cards stay out of any published output.
+- **Report the count.** Say how many games were watched and how many misses and planted errors were found. A handful of games can't support a pass rate.
+
+Until enough games are checked, the card should say that its wording has not been confirmed against tape. The notes are Joe's own, with no Fantasy Points charting.
+
+**Each field has to keep its place.** In a 2023 check, adding air yards and red-zone share did not improve estimates of next-game target share over recent target and snap share. They are here to describe the role, not predict it. If tape notes show one of them never helps explain a player, cut it.
 
 **What we can't test:** a fair head-to-head with the current scorer. Several of its inputs have no public source or no definition, and filling them with guesses would prove nothing.
 
-**If it fails:** on test 2, the card must warn that snap share is a weak guide to passing-down use at that position. On test 5, don't build it.
+**If it fails:** on test 2, the card must warn that snap share is a weak guide to passing-down use at that position. On tests 1, 3 or 4, fix or drop the part that failed before building. If test 5 keeps finding the same kind of miss, change the wording or remove that part of the card.
 
-## Decisions for Joe
+## Decisions
 
-1. **Is a card with no overall score the right output?** I recommend yes: a composite brings back the number people can only accept or reject.
-2. **Include running backs from the start?** I recommend yes, since the same fields cover them. This overlaps [#23](https://github.com/Prometheus-Frameworks/Role-and-opportunity-model/issues/23), which isn't activated.
-3. **Are you willing to do the 40-game tape check?** Without it, we can show the numbers are right but not that the card helps.
+Joe decided these on December 23, 2026:
 
-If approved, the next step is running tests 1 to 4 on 2024–2025, before any model code.
+1. **No overall score.** The card replaces the composite.
+2. **Running backs are included from the start,** alongside WR and TE. This overlaps [#23](https://github.com/Prometheus-Frameworks/Role-and-opportunity-model/issues/23), which stays inactive until Joe activates it.
+3. **Tape checks happen as Joe has time, after he has seen the cards.** Test 5 is written around that.
+
+The next step would be running tests 1 to 4 on 2024–2025, before any model code. Merging this doc doesn't start that work.
