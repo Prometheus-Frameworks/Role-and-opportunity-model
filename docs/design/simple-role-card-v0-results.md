@@ -43,6 +43,22 @@ These checks show that the numbers are right and that most of the wording holds 
 
 If Joe agrees, update the design doc with the target-label change, the TE warning and the two fixes above. Then build a small batch of cards for him to check against tape. Neither is started here.
 
+## Follow-up, December 23, 2026
+
+Added after the run. Everything above, and the output below, is as first reported.
+
+- **Joe's decision:** the target-share label is dropped at every position. The failure and the small samples stand as recorded; nothing was retested to rescue them.
+- **Penalty rule fixed.** The revised rule matches official player and team targets and carries exactly in all five seasons. It lives in `scripts/build_role_card.py`. The frozen script is unchanged.
+- **Snap source.** The frozen tests used the Pro Football Reference snap file. Its terms were checked afterwards and are not cleared for this use, so cards count snaps from the FTN on-field file instead ([details](simple-role-card-v0.md#2-the-smallest-useful-set-of-fields)).
+- **Does the switch matter?** A later comparison, not part of the frozen test, found the two snap shares within 2.5 points in 95% of games. Rerunning the snap checks on the new source gave the same passes:
+
+| On the FTN source | 2024 | 2025 |
+| --- | --- | --- |
+| Within 10 points: WR, TE, RB | 80.6%, 66.5%, 79.1% | 75.8%, 65.7%, 77.9% |
+| Snap-change gap: WR, TE, RB | +26, +31, +26 | +31, +24, +22 |
+
+WR in 2025 and TE in both seasons clear their marks by less than 2 points.
+
 ## Data
 
 Public nflverse-data releases, downloaded December 23, 2026. No Fantasy Points Data was used. On-field data is from FTN Data via nflverse (CC-BY-SA 4.0). No source data is committed. nflverse can revise its files, so the full output below includes a fingerprint of each one.
