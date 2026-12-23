@@ -1,6 +1,6 @@
 # Simple Role Card v0
 
-**Status:** Design direction set by Joe on December 23, 2026 (see [Decisions](#decisions)). Documentation only; no code, contract or output changes.
+**Status:** Design direction set by Joe on December 23, 2026 (see [Decisions](#decisions)). No service code, contract or output changes. Revised the same day after the [2024 and 2025 checks](simple-role-card-v0-results.md).
 **Prepared:** 2026-12-23, following the [December 11 simplification record](https://github.com/Prometheus-Frameworks/TIBER-Ops/blob/main/docs/architecture/model-simplification-public-sources-v0.md).
 
 **The proposal:** replace the 0–100 role score with a one-page card per player-week. It uses six public nflverse fields and answers four questions: how much did he play, how much of the passing game and running game went to him, what happened near the goal line, and is any of that different from his recent games? It covers WR, TE and RB. It gives no score, ranking, projection or start/sit verdict.
@@ -40,14 +40,21 @@ Three things follow:
 
 | nflverse field | File | What we show | Why it earns its place |
 | --- | --- | --- | --- |
-| `offense_snaps`, `offense_pct` | Snap counts | Snaps and snap share | The base of any role. It also separates "played and wasn't used" from "didn't play". |
+| `offense_players` | Participation (past seasons only; see Sourcing) | Snaps and snap share | The base of any role. It also separates "played and wasn't used" from "didn't play". |
 | `targets` | Weekly player stats | Targets and share of team targets | The most direct record of passing-game work. |
 | `carries` | Weekly player stats | Carries and share of team carries | The same for the run game. Without it, the card can't describe a running back. |
 | `receiving_air_yards` | Weekly player stats | Average target depth | Separates a screen role from a downfield role on the same number of targets. |
 | `yardline_100`, with the receiver or rusher ID | Play-by-play | Red-zone targets and carries, as counts | Work near the goal line is worth more, and coaches often use different players there. |
 | `qb_dropback` | Play-by-play | Team dropbacks | Shows whether a player's volume moved because he was used differently or because the team threw more. |
 
-Player, team, game and position IDs, plus play-by-play filters for two-point tries and plays that didn't count, are plumbing and don't appear on the card. Team totals are sums of the same fields.
+Player, team, game and position IDs, plus the play filters below, are plumbing and don't appear on the card.
+
+**One counting rule for player and team.** A share is only fair if both halves are counted the same way:
+
+- **Targets and carries** use nflverse's official weekly totals. The team total is the sum of every player's official total in that game, quarterbacks and fake-punt runners included.
+- **Snaps, dropbacks and red-zone work** use play-by-play, with one filter for player and team. Two-point tries are left out.
+- **Penalty plays** count if the play stood. nflverse labels some of these `no_play`, such as a fake punt followed by a late hit. A play is dropped only if it has that label *and* its description says "No Play". With this rule, play-by-play matches official targets and carries for every player and team from 2021 to 2025.
+- **If the two sources disagree** for a game, its red-zone counts are shown as unknown.
 
 **Routes are not in the weekly set.** nflverse has no player route counts. Its participation file lists who was on the field for each play, but it is [published only after the postseason](https://nflreadr.nflverse.com/articles/nflverse_data_schedule.html), and being on the field isn't proof of running a route. The card therefore shows snap share, labeled as snap share. In 2021–2023, snap share landed within 10 points of the player's share of team dropbacks on the field in about 81% of WR games, 79% of RB games and 70% of TE games. It ran about 3 points low for WRs and 3 high for TEs.
 
@@ -58,7 +65,15 @@ Player, team, game and position IDs, plus play-by-play filters for two-point tri
 - *Receptions, yards and touchdowns.* These are results, not opportunity.
 - *Team quality.* TIBER-Teamstate owns that.
 
-**Sourcing.** TIBER-Data would supply these fields with source and retrieval date; this repo would not download them. nflverse-data carries a CC-BY-4.0 license, and nflverse lists participation as CC-BY-SA 4.0. Snap counts originate at Pro Football Reference, so TIBER-Data should confirm those terms before any build.
+**Sourcing.** TIBER-Data would supply these fields with source and retrieval date; this repo would not download them. Terms as read on December 23, 2026 (a reading of published pages, not legal advice):
+
+| Source | What the published terms say | Use here |
+| --- | --- | --- |
+| Participation, 2023 on (FTN Data via nflverse) | [CC-BY-SA 4.0](https://nflreadr.nflverse.com/reference/load_participation.html), with credit | **Yes.** Snaps are counted from it. Anything shared from it keeps the credit and license. |
+| Play-by-play and weekly stats (nflverse) | The [nflverse-data](https://github.com/nflverse/nflverse-data) repo is CC-BY 4.0. nflverse also says NFL data belongs to its owners. | **Yes,** with credit. |
+| Snap counts (Pro Football Reference via nflverse) | [Sports Reference's terms](https://www.sports-reference.com/termsofuse.html) welcome reuse with credit but bar using its content to prompt, train or instruct AI. nflverse cites no permission. | **Not cleared, so not used** in cards. |
+
+**This blocks weekly, in-season cards.** The participation file comes out only after the season. An in-season card needs permission for the snap-count file or another licensed source.
 
 ## 3. What a person sees
 
@@ -66,19 +81,21 @@ This is a real player-week, calculated from the 2023 files:
 
 > **Trey McBride, TE, Arizona, 2023 Week 8**
 >
-> **McBride played full-time and was the main target. Both are well above his previous four games.**
+> **McBride played full-time and was the main target.**
 >
 > | | This game | Previous 4 games |
 > | --- | --- | --- |
-> | Snaps | 63 (82%) | 43% average |
+> | Snaps | 59 of 71 (83%) | 43% average |
 > | Targets | 14 of 36 (39%) | 15 of 142 (11%) |
 > | Average target depth | 8.4 yards | 6.7 yards |
 > | Carries | 0 of 32 | 0 |
 > | Red-zone targets | 3 of 7 | 1 of 14 |
 >
-> **Change:** snaps +39 points, target share +28 points. *First game at this level.*
+> **Change:** snaps +40 points, *first game at this level*. Target share +28 points.
 > **Team context:** 41 dropbacks.
+> **Tight end:** snap share is a weak guide to passing-down use. In 2024 and 2025 it was more than 10 points off his share of pass plays in about one game in three, and it usually ran high.
 > **Can't tell from this data:** routes run, where he lined up, or why his role grew.
+> This describes games already played. It is not a forecast.
 > **Check on tape:** Is he staying in on passing downs? Are the targets designed for him, or checkdowns?
 
 **How to read it.** Start with the sentence, check it against the counts, then watch the tape for what the card says it can't see. In this case the reason was outside the data: Zach Ertz had gone on injured reserve. A person supplies that. Over the next three games McBride averaged 82% of snaps and 26% of targets, so the playing time lasted and the target spike partly did.
@@ -90,12 +107,24 @@ This is a real player-week, calculated from the 2023 files:
 | Full-time / regular / part-time / spot | Snap share 80%+ / 60–79% / 35–59% / under 35% |
 | Main / regular / secondary / minor target | Target share 25%+ / 15–24% / 8–14% / under 8% |
 | Lead / shared / minor runner | Carry share 50%+ / 25–49% / under 25% |
-| Change | Snap or carry share moves 15+ points, or target share 10+, from the previous four games with that team |
-| "First game at this level" / "held two games" | Whether the previous game showed the same move |
+| Snap change (WR, TE, RB) and carry change (RB only) | Share moves 15+ points from the four games before the change began |
+| "First game at this level" / "held two games" / "held more than two games" | How many games in a row, ending with this one, are past the cutoff in the same direction |
 
-The change wording matters. In 2021–2023, when a big snap change repeated the next week, about 60% of players with enough games to measure kept at least half of it over the following three games. When it didn't repeat, about 30% did. So a one-game change is a reason to watch, not a new role.
+**The comparison doesn't move.** While a change holds, every game is compared with the same four games from before it began, with that team. Otherwise the first big game would raise the average the second is judged against. The tests covered first and second games only; "held more than two games" carries the same rule forward.
 
-**Missing data.** No snap row means "not available", never zero. A snap row with no stats row is a true zero for targets and carries. Fewer than four earlier games means no comparison. Red-zone work is always shown as counts, because teams throw only about four red-zone passes a game.
+**Target share gets no change label, at any position.** The card shows the share, the previous four games and the size of the change, and leaves it there. The label [failed for WRs in 2025](simple-role-card-v0-results.md) and had too few TE and RB cases to judge.
+
+**The words describe, they don't predict.** "Held two games" means two games were played at that level, not that a third will follow. The card says so. Every TE card also carries the snap-share warning shown above.
+
+**Missing data stays unknown.** It is never filled with zero or an average.
+
+- No snap record for a week means no card, and that week is not counted as zero.
+- If any play in a game has no on-field list, that game's snap counts are unknown for the whole team. The week stays as unknown, not skipped, for players whose nearest confirmed games before and after were both with that team. Joining or leaving a team never adds a game. The same goes for a player with an official target or carry who is on no list.
+- Played, but no stats row: targets and carries are zero only if play-by-play confirms it. Otherwise they are unknown.
+- If any input to a share, team total or four-game comparison is unknown, the result is unknown.
+- Fewer than four earlier games with the team means no comparison.
+
+Red-zone work is always shown as counts, because teams throw only about four red-zone passes a game.
 
 ## 4. What we lose
 
@@ -111,7 +140,7 @@ Much of this is a loss on paper: the scorer has slots for these inputs, but no p
 
 ## 5. How to test it
 
-**Seasons.** 2021–2023 regular seasons are for development and produced every result in this doc, from nflverse files downloaded December 23, 2026. The analysis scripts were throwaway and are not in this PR, so tests 1 to 4 should recompute these numbers too. 2024 and 2025 are the test: so far I have looked only at their file layout and coverage. Freeze the cutoffs and pass marks before calculating anything on them.
+**Seasons.** 2021–2023 regular seasons are for development and produced every result in this doc, from nflverse files downloaded December 23, 2026. 2024 and 2025 were held back as the test, with the rules frozen first. **Those checks have now run:** see the [results](simple-role-card-v0-results.md). The table below is the plan as it was set.
 
 | Test | Question | Proposed pass mark |
 | --- | --- | --- |
@@ -147,4 +176,10 @@ Joe decided these on December 23, 2026:
 2. **Running backs are included from the start,** alongside WR and TE. This overlaps [#23](https://github.com/Prometheus-Frameworks/Role-and-opportunity-model/issues/23), which stays inactive until Joe activates it.
 3. **Tape checks happen as Joe has time, after he has seen the cards.** Test 5 is written around that.
 
-The next step would be running tests 1 to 4 on 2024–2025, before any model code. Merging this doc doesn't start that work.
+After seeing the 2024 and 2025 results, he added:
+
+4. **No held-change label for target share,** at any position. Raw shares and changes stay.
+5. **Snap and RB carry wording is descriptive,** not predictive.
+6. **Cards are for film review only.** No new data intake, production use or replacement of the current scorer is approved.
+
+`scripts/build_role_card.py` builds a card from local files under these rules, and `tests/test_role_card.py` checks them.
