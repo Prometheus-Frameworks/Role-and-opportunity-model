@@ -44,6 +44,20 @@ def _per_player(plays, who, name):
     return plays.groupby(["game_id", "posteam", who]).size().rename(name).rename_axis(["game_id", "team", "player_id"])
 
 
+def _between_appearances(seen, gaps, weeks):
+    """Players to keep for games with incomplete lists: only those whose nearest confirmed games
+    before and after, for any team, were both with this team. Joining or leaving never adds a game."""
+    out = []
+    for game, team in gaps:
+        week = weeks[game]
+        others = seen[seen.game_id != game].sort_values("week")
+        before = others[others.week <= week].groupby("player_id").team.last()
+        after = others[others.week >= week].groupby("player_id").team.first()
+        both = before[before == team].index.intersection(after[after == team].index)
+        out += [(game, team, player) for player in both]
+    return out
+
+
 def player_games(pbp, stats, participation):
     """One row per player with an offensive snap. Player and team totals share one rule each:
     targets and carries from official weekly stats, everything else from counted plays."""
@@ -64,17 +78,17 @@ def player_games(pbp, stats, participation):
     official = stats.set_index(["game_id", "team", "player_id"])[["targets", "carries", "receiving_air_yards"]]
     on = snaps[snaps.listed].assign(player_id=lambda d: d.offense_players.str.split(";")).explode("player_id")
     x = _per_player(on, "player_id", "snaps").reset_index()
-    # A missing list is not proof that someone sat out. Keep the game, with snaps unknown, for the
-    # team's known players when lists are incomplete, and for anyone with an official target or carry.
-    gaps = team[~team.all_listed].reset_index()[["game_id", "team"]]
-    used = official[(official.targets > 0) | (official.carries > 0)].reset_index()
-    ids = ["team", "player_id"]
-    known = pd.concat([x[ids], used[ids]]).drop_duplicates()
-    extra = pd.concat([gaps.merge(known, on="team"), used[["game_id", *ids]]])
-    x = pd.concat([x, extra]).drop_duplicates(["game_id", *ids]).reset_index(drop=True)
-    x = x.join(team, on=["game_id", "team"])
-    # A game absent from play-by-play keeps its week from the stats file, so it is not skipped.
-    x["week"] = x.week.fillna(x.game_id.map(stats.drop_duplicates("game_id").set_index("game_id").week))
+    # A missing list is not proof that someone sat out. Keep the game, with snaps unknown, for anyone
+    # with an official target or carry, and for players the incomplete lists may have left out.
+    weeks = pd.concat([d[["game_id", "week"]] for d in (pbp, stats)]).drop_duplicates("game_id").set_index("game_id").week
+    ids = ["game_id", "team", "player_id"]
+    used = official[(official.targets > 0) | (official.carries > 0)].reset_index()[ids]
+    seen = pd.concat([x[ids], used]).drop_duplicates()
+    gaps = team.index[~team.all_listed]
+    extra = pd.DataFrame(_between_appearances(seen.assign(week=seen.game_id.map(weeks)), gaps, weeks), columns=ids)
+    x = pd.concat([x, used, extra]).drop_duplicates(ids).reset_index(drop=True)
+    x = x.join(team.drop(columns="week"), on=["game_id", "team"])
+    x["week"] = x.game_id.map(weeks)
     x["snaps"] = x.snaps.astype(float).where(x.all_listed.eq(True))
     x = x.drop(columns="all_listed")
     x = x.join(official, on=["game_id", "team", "player_id"])

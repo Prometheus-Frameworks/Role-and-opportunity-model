@@ -107,12 +107,38 @@ class MissingStaysUnknown(unittest.TestCase):
         card = rc.build_card([{**x.loc["RB1"].to_dict()}], "Player A", "RB")
         self.assertIn("unknown of unknown (unknown)", rc.markdown(card))
 
+    def gap_in_week_two(self, *weeks):
+        """Weeks 1 to 3 as (team, on-field list). Week 2 also has a play with no list."""
+        plays, lists = [], []
+        for i, (team, listed) in enumerate(weeks, 1):
+            over = dict(game_id=f"G{i}", week=i, posteam=team, rusher_player_id=None)
+            plays.append(play(len(plays) + 1, **over))
+            lists.append(listed)
+            if i == 2:
+                plays.append(play(len(plays) + 1, **over))
+                lists.append(None)
+        return table(plays, [stat("RB1", game="G1")], lists=lists)
+
     def test_player_missing_from_incomplete_lists_keeps_the_week_as_unknown(self):
-        plays = [play(1, who="RB1"), play(2, who="RB1", game_id="G2", week=2), play(3, who="RB1", game_id="G2", week=2)]
-        x = table(plays, [stat("RB1", carries=1), stat("RB1", carries=2, game="G2")], lists=["RB1;TE1", "RB1", None])
-        self.assertEqual(x.loc[["TE1"]].sort_values("week").week.tolist(), [1, 2])
+        x = self.gap_in_week_two(("AAA", "RB1;TE1"), ("AAA", "RB1"), ("AAA", "RB1;TE1"))
+        self.assertEqual(sorted(x.loc["TE1"].week), [1, 2, 3])
         self.assertTrue(pd.isna(x[x.week == 2].snaps["TE1"]))
         self.assertEqual(x[x.week == 1].snaps["TE1"], 1)
+
+    def test_no_unknown_week_before_joining_or_after_leaving(self):
+        x = self.gap_in_week_two(("AAA", "RB1;LEFT"), ("AAA", "RB1"), ("AAA", "RB1;JOINED"))
+        self.assertEqual(x[x.week == 2].index.tolist(), ["RB1"])
+
+    def test_traded_player_gets_no_unknown_week_for_either_team(self):
+        for first, last in (("BBB", "AAA"), ("AAA", "BBB")):
+            x = self.gap_in_week_two((first, "RB1"), ("AAA", "QB"), (last, "RB1"))
+            self.assertNotIn("RB1", x[x.week == 2].index)
+
+    def test_player_seen_for_another_team_that_week_gets_no_unknown_week(self):
+        plays = [play(1, who="RB1"), play(2, game_id="G2", week=2), play(3, game_id="X2", week=2, posteam="BBB"),
+                 play(4, game_id="G3", week=3)]
+        x = table(plays, [stat("RB1", carries=1)], lists=["RB1", None, "RB1", "RB1"])
+        self.assertEqual(x[x.week == 2].team.tolist(), ["BBB"])
 
     def test_player_with_an_official_touch_but_no_listing_has_unknown_snaps(self):
         x = table([play(1, who="RB1")], [stat("RB1", carries=1)], lists=["QB;WR1"])

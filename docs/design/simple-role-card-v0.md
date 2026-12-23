@@ -119,7 +119,7 @@ This is a real player-week, calculated from the 2023 files:
 **Missing data stays unknown.** It is never filled with zero or an average.
 
 - No snap record for a week means no card, and that week is not counted as zero.
-- If any play in a game has no on-field list, that game's snap counts are unknown for the whole team. The week stays in each player's history as unknown, not skipped. The same goes for a player with an official target or carry who is on no list.
+- If any play in a game has no on-field list, that game's snap counts are unknown for the whole team. The week stays as unknown, not skipped, for players whose nearest confirmed games before and after were both with that team. Joining or leaving a team never adds a game. The same goes for a player with an official target or carry who is on no list.
 - Played, but no stats row: targets and carries are zero only if play-by-play confirms it. Otherwise they are unknown.
 - If any input to a share, team total or four-game comparison is unknown, the result is unknown.
 - Fewer than four earlier games with the team means no comparison.
